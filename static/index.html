@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Global Climate AI Predictor</title>
+    <style>
+        body { margin: 0; padding: 0; background-color: #000; color: white; font-family: 'Segoe UI', sans-serif; overflow: hidden; }
+        #globeViz { width: 100vw; height: 100vh; }
+        #ui-panel { position: absolute; top: 20px; right: 20px; width: 350px; background: rgba(15, 20, 30, 0.85); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 12px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); display: none; z-index: 10; }
+        h2 { margin-top: 0; border-bottom: 1px solid #444; padding-bottom: 10px; }
+        .danger { color: #ff4757; font-weight: bold; }
+        .solution { color: #2ed573; font-weight: bold; }
+        .loader { border: 4px solid #f3f3f3; border-top: 4px solid #3498db; border-radius: 50%; width: 20px; height: 20px; animation: spin 1s linear infinite; display: none; margin: 10px auto;}
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        #header { position: absolute; top: 20px; left: 20px; z-index: 10; background: rgba(0,0,0,0.6); padding: 10px 20px; border-radius: 8px; pointer-events: none; }
+    </style>
+    <script src="https://unpkg.com/three"></script>
+    <script src="https://unpkg.com/globe.gl"></script>
+</head>
+<body>
+    <div id="header">
+        <h1>🌍 Climate AI Nexus</h1>
+        <p>Live soil moisture & telemetry analysis.</p>
+    </div>
+    <div id="globeViz"></div>
+    <div id="ui-panel">
+        <h2 id="panel-title">Location Data</h2>
+        <div id="loading" class="loader"></div>
+        <div id="results">
+            <p><strong>Coordinates:</strong> <span id="coords"></span></p>
+            <p><strong>AI Prediction:</strong> <span id="disaster" class="danger"></span></p>
+            <p><strong>Telemetry:</strong> <span id="effects"></span></p>
+            <p><strong>Action Plan:</strong> <span id="solutions" class="solution"></span></p>
+        </div>
+    </div>
+
+    <script>
+        const globe = Globe()(document.getElementById('globeViz'))
+            .globeImageUrl('https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg')
+            .bumpImageUrl('https://unpkg.com/three-globe/example/img/earth-topology.png')
+            .backgroundImageUrl('https://unpkg.com/three-globe/example/img/night-sky.png');
+
+        // Initialize camera
+        globe.pointOfView({ lat: -1.2, lng: 36.6, altitude: 1.8 });
+
+        const panel = document.getElementById('ui-panel');
+        const loader = document.getElementById('loading');
+        const results = document.getElementById('results');
+
+        globe.onGlobeClick(async ({ lat, lng }) => {
+            panel.style.display = 'block';
+            loader.style.display = 'block';
+            results.style.display = 'none';
+            document.getElementById('coords').innerText = `${lat.toFixed(2)}°, ${lng.toFixed(2)}°`;
+
+            try {
+                const response = await fetch(`/predict?lat=${lat}&lng=${lng}`);
+                const data = await response.json();
+
+                document.getElementById('disaster').innerText = data.disaster || 'Data Error';
+                document.getElementById('effects').innerText = data.effects || 'N/A';
+                document.getElementById('solutions').innerText = data.solutions ? data.solutions.join(" | ") : '';
+                
+                const currentMarkers = globe.htmlElementsData();
+                globe.htmlElementsData([...currentMarkers, { lat, lng }])
+                     .htmlElement(() => {
+                         const el = document.createElement('div');
+                         el.innerHTML = '🎯';
+                         el.style.fontSize = '20px';
+                         return el;
+                     });
+            } catch (error) {
+                document.getElementById('effects').innerText = "Data fetch failed.";
+            } finally {
+                loader.style.display = 'none';
+                results.style.display = 'block';
+            }
+        });
+    </script>
+</body>
+</html>
